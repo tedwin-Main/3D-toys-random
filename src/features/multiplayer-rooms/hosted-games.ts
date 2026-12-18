@@ -1,4 +1,4 @@
-// Lists games whose host runs on the relay server (party royale rounds, the full show, kart, turbo ball, bumper sumo, hot potato, crown keep, chair scramble, balloon battle, sheepdog rush, snowball brawl, tank brawl, cannon cove, hex drop, splat turf, penguin curling, mini golf, light cycles, floor is lava, block party, waldo hunt, and the turn games: bank or bust, lucky low, jar guess, treasure auction, picnic dash, fence fields, gem diggers, siege hills, pair pond, bridge isles, fib dice, basket draft, fog fleet), keyed by room game name.
+// Lists games whose host runs on the relay server (party royale rounds, the full show, kart, turbo ball, bumper sumo, hot potato, crown keep, chair scramble, balloon battle, sheepdog rush, snowball brawl, tank brawl, cannon cove, hex drop, splat turf, penguin curling, mini golf, light cycles, floor is lava, sprout skyhop, block party, waldo hunt, and the turn games: bank or bust, lucky low, jar guess, treasure auction, picnic dash, fence fields, gem diggers, siege hills, pair pond, bridge isles, fib dice, basket draft, fog fleet), keyed by room game name.
 
 import { ROUNDS } from '../toy-box/common/party-royale/show-director.ts';
 import { createPartyServerHost } from '../toy-box/common/party-royale/party-server-host.ts';
@@ -7,6 +7,7 @@ import { createPenguinSim } from '../toy-box/penguin-curling/penguin-sim.ts';
 import { createGolfSim } from '../toy-box/mini-golf-party/mini-golf-sim.ts';
 import { createCycleSim } from '../toy-box/light-cycle-arena/light-cycles-sim.ts';
 import { createLavaSim } from '../toy-box/lava-rise-climb/lava-sim.ts';
+import { createSkyhopSim } from '../toy-box/sprout-skyhop/skyhop-sim.ts';
 import { createBuildServerHost } from '../toy-box/voxel-build-together/build-server-host.ts';
 import { createWaldoServerHost } from '../toy-box/wheres-waldo-game/waldo-server-host.ts';
 import { createTurnServerHost } from '../toy-box/common/server-run/turn-server-host.ts';
@@ -58,6 +59,7 @@ export const hostedGames = {
   'mini-golf': (room) => createSimServerHost(room, { createSim: createGolfSim }),
   'light-cycles': (room) => createSimServerHost(room, { createSim: createCycleSim }),
   'floor-is-lava': (room) => createSimServerHost(room, { createSim: createLavaSim }),
+  'sprout-skyhop': (room) => createSimServerHost(room, { createSim: createSkyhopSim }),
   'block-party': (room) => createBuildServerHost(room),
   'waldo-hunt': (room) => createWaldoServerHost(room),
   'bank-or-bust': (room) => createTurnServerHost(room, { createGame: createBankGame }),

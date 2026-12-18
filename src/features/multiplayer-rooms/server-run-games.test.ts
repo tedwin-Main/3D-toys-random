@@ -481,3 +481,30 @@ test('light-cycles: corners ride as a keyframe about once a second; bots ride al
   assert.equal(host.data('done').length, 1, 'match done');
   assert.ok(host.data('s').some((m) => m.data.ph === 'final'), 'final standings shown');
 });
+
+test('sprout-skyhop: the server races every human on the lobby host\'s course; input moves only its own runner; snapshots carry places', () => {
+  const { core, host, guests, run, toServer, lastSnap } = room('sprout-skyhop');
+  toServer(guests[0], { g: 'run', bots: 0, settings: { level: 2 } });
+  run(5);
+  assert.equal(host.data('s').length, 0, 'guest cannot start');
+  toServer(host, { g: 'run', bots: 4, settings: { level: 2 } });
+  run(5);
+  assert.equal(lastSnap(host).lv, 2, 'course from the lobby setting');
+  assert.equal(lastSnap(guests[1]).P.length, 3, 'humans only, no bots in a ghost race');
+  for (let t = 0; t < 600 && lastSnap(host).ph !== 'play'; t++) run(1);
+  const row = (id) => lastSnap(host).P.find((r) => r[0] === id);
+  const startZ = row(guests[1].id)[3];
+  toServer(guests[0], { g: 'i', n: 1, x: 0, z: -1, j: 0, s: 0 });
+  run(30);
+  assert.ok(row(guests[0].id)[3] < startZ - 1, 'ran forward');
+  assert.equal(row(guests[1].id)[3], startZ, 'no input, no movement');
+  core.close(guests[1].conn);
+  run(6);
+  assert.equal(row(guests[1].id), undefined, 'leaver removed');
+  // nobody reaches the arch: the race cap ends it with everyone placed by progress, then the server sends done
+  for (let t = 0; t < 60 * 60 * 6 && !host.data('done').length; t += 600) run(600);
+  const final = host.data('s').map((m) => m.data).findLast((d) => d.ph === 'final');
+  assert.deepEqual(final.P.map((r) => r[11]).sort(), [1, 2], 'places 1..N');
+  assert.equal(final.P.find((r) => r[11] === 1)[0], guests[0].id, 'the runner who got further leads');
+  assert.equal(host.data('done').length, 1);
+});
