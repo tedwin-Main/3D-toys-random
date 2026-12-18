@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Sprout Skyhop</title>
+<style>
+  :root { --ink: #23304a; --card: rgba(255, 255, 255, 0.82); --accent: #43c06a; --glim: #2fd6c8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; }
+  .card { position: fixed; background: var(--card); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 16px; box-shadow: 0 6px 24px rgba(30, 50, 90, 0.18); }
+  button { font: inherit; cursor: pointer; }
+  #hud { top: 12px; left: 12px; padding: 8px 12px; display: none; gap: 14px; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; align-items: center; }
+  #hud span { white-space: nowrap; }
+  #hud .g { color: #0f9e93; }
+  #top { top: 12px; right: 12px; padding: 5px; display: none; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; }
+  #top b { padding: 0 6px; letter-spacing: 0.15em; color: #1f8f4a; }
+  #top button { font-weight: 800; color: inherit; background: rgba(35, 48, 74, 0.08); border: 0; padding: 7px 11px; border-radius: 10px; }
+  #standings { top: 62px; right: 12px; padding: 8px 10px; display: none; font-size: 13px; min-width: 150px; font-variant-numeric: tabular-nums; }
+  #standings div { display: flex; gap: 6px; align-items: center; padding: 2px 0; white-space: nowrap; }
+  #standings i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  #standings .me { font-weight: 900; }
+  #standings small { margin-left: auto; opacity: 0.7; padding-left: 8px; }
+  #big { position: fixed; top: 26%; left: 50%; transform: translate(-50%, -50%); font-size: clamp(30px, 8vw, 84px); font-weight: 900; color: #fff; text-shadow: 0 4px 0 rgba(30, 50, 90, 0.35); pointer-events: none; text-align: center; white-space: nowrap; }
+  #big small { display: block; font-size: 0.3em; font-weight: 800; }
+  #toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); font-weight: 800; font-size: 14px; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+  #hint { bottom: 12px; left: 12px; padding: 8px 12px; font-size: 12.5px; display: none; max-width: calc(100vw - 24px); }
+  @media (pointer: coarse) { #hint { display: none !important; } }
+  .panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; z-index: 30; }
+  .panel[hidden] { display: none; }
+  .sheet { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: rgba(255, 255, 255, 0.92); border-radius: 22px; padding: 20px; box-shadow: 0 20px 60px rgba(30, 50, 90, 0.3); }
+  .sheet h1 { margin: 0; font-size: clamp(28px, 7vw, 40px); letter-spacing: -0.02em; display: flex; gap: 10px; align-items: center; }
+  .sheet .tag { color: #5b6b88; margin: 4px 0 14px; font-size: 14.5px; line-height: 1.45; }
+  .levels { display: grid; gap: 10px; }
+  .lvl { display: grid; grid-template-columns: 54px 1fr auto; gap: 12px; align-items: center; text-align: left; border: 0; border-radius: 16px; padding: 10px 12px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+  .lvl .n { font-size: 30px; font-weight: 900; text-align: center; }
+  .lvl b { display: block; font-size: 17px; }
+  .lvl span { font-size: 12.5px; opacity: 0.95; line-height: 1.35; display: block; }
+  .lvl em { font-style: normal; font-size: 12px; font-weight: 800; background: rgba(255, 255, 255, 0.28); padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+  .lvl:hover { filter: brightness(1.07); }
+  .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 800; font-size: 15px; background: #e8edf6; color: var(--ink); flex: 1; }
+  .btn.main { background: var(--accent); color: #fff; }
+  .keys { font-size: 12.5px; color: #5b6b88; margin-top: 12px; line-height: 1.6; }
+  .keys kbd { font: inherit; font-weight: 800; background: #e8edf6; border-radius: 6px; padding: 1px 6px; color: var(--ink); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; text-align: center; }
+  .stats div { background: #f1f5fb; border-radius: 14px; padding: 10px 4px; }
+  .stats b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stats span { font-size: 12px; color: #5b6b88; }
+  .places { margin-top: 10px; display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+  .places div { display: flex; gap: 8px; align-items: center; background: #f1f5fb; border-radius: 10px; padding: 6px 10px; font-weight: 700; }
+  .places i { width: 12px; height: 12px; border-radius: 50%; }
+  .places small { margin-left: auto; color: #5b6b88; }
+  #pipErr { color: #c0392b; font-size: 13px; min-height: 0; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="hud" class="card"><span class="g">✦ <b id="gems">0</b><small id="gemsOf"></small></span><span>⏱ <b id="clock">0.0</b></span><span>🌸 <b id="posts">0</b></span></div>
+<div id="top" class="card"><span id="roomTag">Room</span><b id="code"></b><button id="lobbyBtn">Lobby</button><button id="menuBtn">☰ Menu</button></div>
+<div id="standings" class="card"></div>
+<div id="big"></div>
+<div id="toast"></div>
+<div id="hint" class="card"><b>WASD</b> run · <b>Space</b> hop (again in the air) · <b>Shift</b> / <b>J</b> / click leaf twirl · drag or <b>Q E</b> turn camera · <b>R</b> back to post · <b>Esc</b> menu</div>
+
+<div id="menu" class="panel" hidden>
+  <div class="sheet">
+    <h1>🌱 Sprout Skyhop</h1>
+    <div class="tag">Pip the seed sprite hops across floating gardens. Twirl your leaf to crack seed crates and bump thornbugs, scoop up glimmers, wake every bloom post and dive through the sky arch.</div>
+    <div class="levels" id="levels"></div>
+    <div class="row"><button class="btn main" id="raceBtn">🏁 Race friends online</button></div>
+    <div id="pipErr"></div>
+    <div class="keys"><kbd>WASD</kbd>/<kbd>arrows</kbd> run · <kbd>Space</kbd> hop, again in the air for a double hop · <kbd>Shift</kbd>/<kbd>J</kbd>/click leaf twirl (cracks crates, bumps thornbugs, floats a little) · drag or <kbd>Q</kbd><kbd>E</kbd> camera · <kbd>R</kbd> back to last post. On a phone: stick + HOP + 🌀, drag the screen to look around.</div>
+  </div>
+</div>
+
+<div id="result" class="panel" hidden>
+  <div class="sheet">
+    <h1 id="resTitle"></h1>
+    <div class="tag" id="resSub"></div>
+    <div class="stats" id="resStats"></div>
+    <div class="places" id="resPlaces"></div>
+    <div class="row" id="resBtns"></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createLobby } from '../common/room-lobby.ts';
+import { startTicker } from '../common/room-client.ts';
+import { createServerMatchClient } from '../common/server-run/server-match-client.ts';
+import { createNameSync } from '../common/snapshot-names.ts';
+import { createSnapPacing } from '../common/snap-pacing.ts';
+import { createPrediction } from '../common/own-prediction.ts';
+import { createGameAudio } from '../common/game-audio.ts';
+import { createTouchPad } from '../common/touch-joystick.ts';
+import { trackKeys } from '../common/key-state.ts';
+import { exposeGameDebug } from '../common/debug-probe.ts';
+import { IS_PREVIEW } from '../common/preview-mode.ts';
+import { createSeededRng } from '../common/seeded-rng.ts';
+import { LEVELS, levelAt, totalGems, moverAt, foeAt, foeFacing } from './skyhop-levels.ts';
+import { STEP, PH, G, SPIN_T, stepRunner } from './skyhop-physics.ts';
+import { finishOrder, ordinal } from './skyhop-race.ts';
+import { createSkyhopSim } from './skyhop-sim.ts';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (s) => (s == null || s < 0 ? '—' : `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`);
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+
+// Scene > renderer, gradient sky dome, sun that follows the hero
+const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH });
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xcfeaff, 45, 170);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x7a6a8a, 1.25);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } },
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying vec3 vP; uniform vec3 top; uniform vec3 bottom; void main(){ float h = clamp(normalize(vP).y * 1.4 + 0.35, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, h), 1.0); }',
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 16), skyMat);
+scene.add(sky);
+
+// Course > materials (flat, bright, low-poly)
+const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true, ...extra });
+const M = {
+  stone: mat(0xb9aec8), moss: mat(0x9fd67a), wood: mat(0xc98a52), plank: mat(0xe2a868), mush: mat(0xff6f8e), mushSpot: mat(0xfff3f6), stalk: mat(0xf4e6d0),
+  cloud: mat(0xffffff, { roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.35 }), mover: mat(0xffd66b, { emissive: 0x6a4a00, emissiveIntensity: 0.25 }), trunk: mat(0x9b6a43),
+  leaf: [mat(0x58c46b), mat(0x7fd85a), mat(0x3fae86)], petal: [mat(0xff8fb1), mat(0xffd34f), mat(0xb48bff), mat(0xff9b5c), mat(0x7fd1ff)],
+  glim: new THREE.MeshStandardMaterial({ color: 0x5ff2e2, emissive: 0x1aa59a, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.1, flatShading: true }),
+  bug: mat(0x7b4bd1), bugBelly: mat(0xc9a4ff), spike: mat(0xffe36b), eyeW: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }), eyeB: new THREE.MeshBasicMaterial({ color: 0x1b1b2a }),
+  bud: mat(0xd7f0b0), stem: mat(0x5cb85c), pad: mat(0xff7ab8), padCore: mat(0xffe36b, { emissive: 0x7a5a00, emissiveIntensity: 0.4 }),
+};
+// seed crate: planks + a leaf stamp, painted once on a canvas
+const crateMat = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d9954f'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#c07a3a'; for (let y = 0; y < 128; y += 32) g.fillRect(0, y + 29, 128, 3);
+  g.strokeStyle = '#8a5326'; g.lineWidth = 10; g.strokeRect(5, 5, 118, 118);
+  g.fillStyle = '#5cbf5a'; g.beginPath(); g.ellipse(64, 64, 16, 30, Math.PI / 4, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#2f7d3a'; g.lineWidth = 4; g.beginPath(); g.moveTo(46, 82); g.lineTo(82, 46); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 });
+})();
+
+const course = new THREE.Group();
+scene.add(course);
+let built = null, C = null;
+function disposeGroup(g) {
+  g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  g.clear();
+}
+const shadowy = (m) => { m.castShadow = m.receiveShadow = true; return m; };
+const put = (parent, geo, material, x = 0, y = 0, z = 0) => { const m = shadowy(new THREE.Mesh(geo, material)); m.position.set(x, y, z); parent.add(m); return m; };
+
+// Course > one island: tinted top, earthy body, a hanging rock root under big ones
+function islandMesh(b, lv, rng) {
+  const g = new THREE.Group();
+  if (b.tint === 'cloud') {
+    put(g, new RoundedBoxGeometry(b.w, b.h, b.d, 2, Math.min(0.45, b.h / 2.2)), M.cloud, 0, -b.h / 2, 0);
+    for (let i = 0; i < 5; i++) put(g, new THREE.IcosahedronGeometry(0.6 + rng() * 0.5, 0), M.cloud, (rng() - 0.5) * b.w, -b.h + rng() * 0.3, (rng() - 0.5) * b.d);
+    return g;
+  }
+  if (b.tint === 'wood') { put(g, new THREE.BoxGeometry(b.w, b.h, b.d), M.plank, 0, -b.h / 2, 0); for (let z = -b.d / 2 + 0.5; z < b.d / 2; z += 1) put(g, new THREE.BoxGeometry(b.w + 0.1, 0.08, 0.08), M.wood, 0, 0.01, z); return g; }
+  if (b.tint === 'mush') {
+    put(g, new RoundedBoxGeometry(b.w, 0.9, b.d, 2, 0.4), M.mush, 0, -0.45, 0);
+    for (let i = 0; i < Math.max(3, (b.w * b.d) / 6); i++) put(g, new THREE.SphereGeometry(0.22 + rng() * 0.2, 7, 5), M.mushSpot, (rng() - 0.5) * (b.w - 0.6), 0.02, (rng() - 0.5) * (b.d - 0.6)).scale.y = 0.35;
+    put(g, new THREE.CylinderGeometry(Math.min(b.w, b.d) * 0.22, Math.min(b.w, b.d) * 0.3, 14, 8), M.stalk, 0, -7.9, 0);
+    return g;
+  }
+  const top = b.tint === 'stone' ? M.moss : new THREE.MeshStandardMaterial({ color: lv.ground, roughness: 0.85, flatShading: true });
+  const side = b.tint === 'stone' ? M.stone : new THREE.MeshStandardMaterial({ color: lv.side, roughness: 0.9, flatShading: true });
+  put(g, new RoundedBoxGeometry(b.w, b.h, b.d, 2, Math.min(0.35, b.h / 3)), side, 0, -b.h / 2, 0);
+  put(g, new RoundedBoxGeometry(b.w + 0.12, 0.4, b.d + 0.12, 2, 0.15), top, 0, -0.18, 0);
+  if (b.w * b.d >= 30) {
+    const r = Math.min(b.w, b.d) * 0.48, root = put(g, new THREE.ConeGeometry(r, r * 1.6, 7), side, 0, -b.h - r * 0.8, 0);
+    root.rotation.x = Math.PI;
+  }
+  return g;
+}
+
+function tree(parent, x, y, z, s, rng) {
+  put(parent, new THREE.CylinderGeometry(0.12 * s, 0.18 * s, 1.4 * s, 6), M.trunk, x, y + 0.7 * s, z);
+  const leaf = M.leaf[Math.floor(rng() * M.leaf.length)];
+  put(parent, new THREE.IcosahedronGeometry(0.9 * s, 0), leaf, x, y + 1.7 * s, z);
+  put(parent, new THREE.IcosahedronGeometry(0.6 * s, 0), leaf, x + 0.2 * s, y + 2.4 * s, z - 0.1 * s);
+}
+function flower(parent, x, y, z, rng) {
+  put(parent, new THREE.CylinderGeometry(0.03, 0.03, 0.35, 4), M.stem, x, y + 0.17, z);
+  put(parent, new THREE.IcosahedronGeometry(0.12, 0), M.petal[Math.floor(rng() * M.petal.length)], x, y + 0.38, z);
+}
+function puffCloud(parent, x, y, z, s, rng) {
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s * (0.7 + rng() * 0.6), 1), M.cloud); m.position.set(x + (i - 1.5) * s * 0.9, y + rng() * s * 0.4, z + (rng() - 0.5) * s); parent.add(m); }
+}
+
+// Thornbug: round purple shell with sunny spikes, googly eyes, stubby legs (never solid; only its patrol box matters)
+function thornbug() {
+  const g = new THREE.Group(), body = new THREE.Group();
+  put(body, new THREE.SphereGeometry(0.55, 10, 7, 0, Math.PI * 2, 0, Math.PI / 2), M.bug, 0, 0.18, 0).scale.set(1, 0.9, 1.15);
+  put(body, new THREE.CylinderGeometry(0.5, 0.42, 0.2, 10), M.bugBelly, 0, 0.12, 0);
+  for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 1.6, sp = put(body, new THREE.ConeGeometry(0.1, 0.38, 5), M.spike, Math.sin(a) * 0.32, 0.66, Math.cos(a) * 0.1 - 0.12); sp.rotation.z = -a * 0.6; }
+  for (const x of [-0.18, 0.18]) { put(body, new THREE.SphereGeometry(0.13, 8, 6), M.eyeW, x, 0.42, 0.52); put(body, new THREE.SphereGeometry(0.06, 6, 4), M.eyeB, x, 0.43, 0.63); }
+  const legs = [];
+  for (const x of [-0.35, 0.35]) for (const z of [-0.3, 0.05, 0.35]) legs.push(put(body, new THREE.CylinderGeometry(0.05, 0.05, 0.22, 4), M.bug, x, 0.08, z));
+  g.add(body);
+  g.userData = { body, legs, fly: null };
+  return g;
+}
+
+// Bloom post: stem + bud that opens into petals once touched
+function bloomPost(i) {
+  const g = new THREE.Group();
+  put(g, new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6), M.stem, 0, 1.1, 0);
+  const head = new THREE.Group(); head.position.y = 2.3; g.add(head);
+  const bud = put(head, new THREE.ConeGeometry(0.32, 0.8, 6), M.bud, 0, 0.1, 0);
+  const petals = [];
+  for (let k = 0; k < 6; k++) {
+    const p = new THREE.Group(); p.rotation.y = (k / 6) * Math.PI * 2;
+    const leaf = put(p, new THREE.SphereGeometry(0.3, 6, 4), M.petal[i % M.petal.length], 0, 0, 0.42); leaf.scale.set(0.6, 0.18, 1);
+    p.scale.setScalar(0.01); head.add(p); petals.push(p);
+  }
+  const core = put(head, new THREE.SphereGeometry(0.2, 8, 6), M.padCore, 0, 0.05, 0); core.visible = false;
+  g.userData = { bud, petals, core, open: 0 };
+  return g;
+}
+
+// Sky arch: stacked half rings in candy colors on two flowerpot pillars
+function skyArch() {
+  const g = new THREE.Group(), cols = [0xff8fb1, 0xffb347, 0xffe36b, 0x8de07a, 0x7fd1ff, 0xb48bff];
+  cols.forEach((c, i) => { const r = put(g, new THREE.TorusGeometry(2.9 - i * 0.22, 0.12, 6, 28, Math.PI), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.5 })); r.position.y = 0.2; });
+  for (const x of [-2.9, 2.9]) { put(g, new THREE.CylinderGeometry(0.42, 0.32, 0.6, 8), M.mush, x, 0.3, 0); put(g, new THREE.IcosahedronGeometry(0.45, 0), M.leaf[0], x, 0.85, 0); }
+  const glow = new THREE.PointLight(0xfff0c0, 25, 10); glow.position.y = 2; g.add(glow);
+  return g;
+}
+
+function bounceBloom() {
+  const g = new THREE.Group();
+  const pad = put(g, new THREE.CylinderGeometry(0.75, 0.85, 0.22, 10), M.pad, 0, 0.11, 0);
+  put(g, new THREE.CylinderGeometry(0.32, 0.32, 0.26, 10), M.padCore, 0, 0.14, 0);
+  for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2, p = put(g, new THREE.SphereGeometry(0.35, 6, 4), M.petal[k % 5], Math.sin(a) * 0.95, 0.08, Math.cos(a) * 0.95); p.scale.set(0.7, 0.2, 1); p.rotation.y = a; }
+  g.userData = { pad, squash: 0 };
+  return g;
+}
+
+function buildCourse(lv) {
+  if (built === lv.id) return;
+  disposeGroup(course);
+  built = lv.id;
+  const rng = createSeededRng(lv.id * 977 + 13);
+  skyMat.uniforms.top.value.set(lv.sky[0]); skyMat.uniforms.bottom.value.set(lv.sky[1]);
+  scene.fog.color.set(lv.fog);
+  renderer.setClearColor(lv.fog);
+  document.body.style.background = lv.sky[0];
+  hemi.groundColor.set(lv.side);
+  C = { lv, crates: [], gems: [], foes: [], posts: [], springs: [], movers: [], gate: null };
+  for (const b of lv.boxes) {
+    const m = islandMesh(b, lv, rng); m.position.set(b.x, b.y, b.z); course.add(m);
+    // scenery on the roomier grass and stone tops, kept off the middle lane
+    if ((b.tint === 'grass' || b.tint === 'stone') && b.w * b.d >= 60) {
+      for (let i = 0; i < 3; i++) { const sx = rng() < 0.5 ? -1 : 1, x = b.x + sx * (b.w / 2 - 0.9), z = b.z + (rng() - 0.5) * (b.d - 2); tree(course, x, b.y, z, 0.8 + rng() * 0.5, rng); }
+      for (let i = 0; i < 10; i++) flower(course, b.x + (rng() - 0.5) * (b.w - 1), b.y, b.z + (rng() - 0.5) * (b.d - 1), rng);
+    }
+  }
+  for (const mv of lv.movers) {
+    const g = new THREE.Group();
+    put(g, new RoundedBoxGeometry(mv.w, mv.h, mv.d, 2, 0.18), M.mover, 0, -mv.h / 2, 0);
+    for (const s of [-1, 1]) { const leaf = put(g, new THREE.SphereGeometry(0.5, 6, 4), M.leaf[1], s * (mv.w / 2 + 0.3), -0.2, 0); leaf.scale.set(1, 0.15, 0.5); }
+    course.add(g); C.movers.push(g);
+  }
+  for (const s of lv.springs) { const g = bounceBloom(); g.position.set(s.x, s.y, s.z); course.add(g); C.springs.push(g); }
+  for (const c of lv.crates) { const m = put(course, new THREE.BoxGeometry(1, 1, 1), crateMat, c.x, c.y + 0.5, c.z); C.crates.push(m); }
+  for (const p of lv.gems) { const m = put(course, new THREE.OctahedronGeometry(0.32, 0), M.glim, p.x, p.y, p.z); m.scale.y = 1.4; m.castShadow = false; C.gems.push(m); }
+  for (const f of lv.foes) { const g = thornbug(); course.add(g); C.foes.push(g); }
+  lv.checkpoints.forEach((c, i) => { const g = bloomPost(i); g.position.set(c.x + 1.6, c.y, c.z); course.add(g); C.posts.push(g); });
+  C.gate = skyArch(); C.gate.position.set(lv.gate.x, lv.gate.y, lv.gate.z); course.add(C.gate);
+  // far scenery: drifting clouds, little islands below, a theme touch per course
+  for (let i = 0; i < 26; i++) { const a = rng() * Math.PI * 2, r = 60 + rng() * 90; puffCloud(course, Math.sin(a) * r + lv.gate.x / 2, -14 + rng() * 40, Math.cos(a) * r + lv.gate.z / 2, 2 + rng() * 3, rng); }
+  for (let i = 0; i < 14; i++) {
+    const x = (rng() - 0.5) * 140 + lv.gate.x / 2, z = (rng() - 0.5) * 160 + lv.gate.z / 2, y = -22 - rng() * 18, s = 2 + rng() * 4;
+    if (Math.abs(x - lv.gate.x / 2) < 18 && Math.abs(z - lv.gate.z / 2) < 70) continue;
+    const isle = islandMesh({ x: 0, y: 0, z: 0, w: s * 2, d: s * 2, h: 1.2, tint: lv.id === 1 ? 'mush' : 'grass' }, lv, rng);
+    isle.position.set(x, y, z); course.add(isle);
+    if (lv.id !== 1) tree(course, x, y, z, 0.8, rng);
+  }
+  if (lv.id === 2) for (let i = 0; i < 10; i++) { const x = (rng() - 0.5) * 120, z = -rng() * 140, h = 30 + rng() * 30; const sp = put(course, new THREE.ConeGeometry(3 + rng() * 3, h, 6), M.stone, x + (x > 0 ? 18 : -18), -20 + h / 2 - 25, z); sp.receiveShadow = false; }
+}
+
+// Hero > Pip: round seed body, sprout propeller of two leaves, big eyes; ghosts are see-through with a name tag
+function nameTag(nick, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = 'bold 28px ui-rounded, system-ui, sans-serif';
+  const w = Math.min(240, g.measureText(nick).width + 30);
+  g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.roundRect(128 - w / 2, 10, w, 44, 22); g.fill();
+  g.fillStyle = color; g.beginPath(); g.arc(128 - w / 2 + 19, 32, 7, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#23304a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nick, 136, 33, 200);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true }));
+  s.scale.set(2.4, 0.6, 1); s.position.y = 2.2; s.renderOrder = 5;
+  return s;
+}
+function makePip(color, nick, ghost) {
+  const g = new THREE.Group(), body = new THREE.Group();
+  const op = ghost ? { transparent: true, opacity: 0.55, depthWrite: false } : {};
+  const skin = new THREE.MeshStandardMaterial({ color, roughness: 0.45, ...op }), belly = new THREE.MeshStandardMaterial({ color: 0xfff6dc, roughness: 0.6, ...op });
+  const leafM = new THREE.MeshStandardMaterial({ color: 0x46c35e, roughness: 0.5, flatShading: true, side: THREE.DoubleSide, ...op });
+  const ball = put(body, new THREE.SphereGeometry(0.45, 16, 12), skin, 0, 0.5, 0); ball.scale.set(1, 0.95, 1);
+  put(body, new THREE.SphereGeometry(0.3, 12, 8), belly, 0, 0.42, 0.22).scale.set(1, 1.05, 0.6);
+  for (const x of [-0.15, 0.15]) {
+    put(body, new THREE.SphereGeometry(0.12, 10, 8), M.eyeW, x, 0.62, 0.36);
+    put(body, new THREE.SphereGeometry(0.065, 8, 6), M.eyeB, x, 0.63, 0.46);
+    put(body, new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshStandardMaterial({ color: 0xff9bb0, ...op }), x * 1.9, 0.5, 0.36).scale.set(1, 0.6, 0.4);
+    put(body, new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshStandardMaterial({ color: 0x8a5a3c, ...op }), x * 1.3, 0.08, 0.06).scale.set(1, 0.55, 1.4);
+  }
+  put(body, new THREE.CylinderGeometry(0.03, 0.04, 0.3, 5), leafM, 0, 1.0, 0);
+  const prop = new THREE.Group(); prop.position.y = 1.15; body.add(prop);
+  for (const s of [-1, 1]) { const l = put(prop, new THREE.SphereGeometry(0.28, 8, 4), leafM, s * 0.26, 0, 0); l.scale.set(1, 0.12, 0.45); l.rotation.z = s * 0.25; }
+  const swirl = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.06, 4, 32), new THREE.MeshBasicMaterial({ color: 0xbaffc8, transparent: true, opacity: 0.6, depthWrite: false }));
+  swirl.rotation.x = Math.PI / 2; swirl.position.y = 0.55; swirl.visible = false; body.add(swirl);
+  g.add(body);
+  const tag = ghost ? nameTag(nick, color) : null;
+  if (tag) g.add(tag);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+  g.userData = { body, prop, swirl, tag, shadow, squash: 0, spin: 0 };
+  scene.add(g);
+  return g;
+}
+
+// FX > sparkle bursts (glimmers, crates, thornbugs, blooms, arch)
+const SP = 700, spGeo = new THREE.BufferGeometry(), sPos = new Float32Array(SP * 3), sVel = new Float32Array(SP * 3), sLife = new Float32Array(SP), sCol = new Float32Array(SP * 3);
+for (let i = 0; i < SP; i++) sPos[i * 3 + 1] = -999;
+spGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+spGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+const sparks = new THREE.Points(spGeo, new THREE.PointsMaterial({ size: 0.2, vertexColors: true }));
+sparks.frustumCulled = false;
+scene.add(sparks);
+let spNext = 0;
+function burst(x, y, z, n, hex, speed = 4) {
+  const c = new THREE.Color(hex);
+  for (let k = 0; k < n; k++) {
+    const i = spNext++ % SP, a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random());
+    sPos.set([x, y, z], i * 3); sVel.set([Math.cos(a) * s, 1.5 + Math.random() * speed, Math.sin(a) * s], i * 3);
+    sCol.set([c.r, c.g, c.b], i * 3); sLife[i] = 0.4 + Math.random() * 0.6;
+  }
+}
+
+// Audio > little synth kit: hops, twirl swish, crate crack, glimmer chimes, bloom boing, arch fanfare
+const { tone, noise } = createGameAudio({ noiseSeconds: 1 });
+let chime = 0, chimeT = 0;
+const sfx = {
+  hop(n) { tone(n === 2 ? 520 : 330, n === 2 ? 1040 : 700, 0.13, 0.07, 'square'); },
+  twirl() { noise(0.3, 0.08, 2400, 900, 'bandpass'); tone(600, 900, 0.25, 0.03, 'triangle'); },
+  crate() { noise(0.12, 0.16, 1800, 300); tone(180, 90, 0.12, 0.08, 'square'); },
+  glim() { const f = 880 * Math.pow(2, Math.min(chime, 12) / 12); chime++; chimeT = 0.6; tone(f, f, 0.12, 0.06, 'triangle'); tone(f * 1.5, f * 1.5, 0.16, 0.04, 'sine', 0.05); },
+  bug() { tone(500, 120, 0.25, 0.1, 'triangle'); },
+  ouch() { tone(400, 90, 0.4, 0.1, 'sawtooth'); },
+  fall() { tone(700, 150, 0.6, 0.06, 'sine'); },
+  bloom() { tone(220, 880, 0.35, 0.1, 'sine'); },
+  post() { [523, 659, 784].forEach((f, i) => tone(f, f, 0.22, 0.07, 'triangle', i * 0.08)); },
+  land() { noise(0.05, 0.04, 700, 200); },
+  beep(hi) { tone(hi ? 988 : 494, hi ? 988 : 494, hi ? 0.35 : 0.12, 0.08, 'square'); },
+  arch() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, f, 0.32, 0.08, 'triangle', i * 0.09)); },
+};
+
+// Game > the sim: solo runs step it here; in a race the relay runs it and this page predicts its own runner
+const sim = createSkyhopSim(), world = sim.world;
+const names = createNameSync();
+const pacing = createSnapPacing();
+let mode = 'menu', snapAt = 0, lobby = null, serverMatch = null, resultShown = false, raceLevel = 0;
+// my own course copy in a race (crates broken, glimmers taken, thornbugs bumped), kept across prediction resets
+let mine = { crates: new Set(), got: new Set(), foes: new Set(), gems: 0 };
+const BEST_KEY = 'sprout-skyhop-best';
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}') ?? {}; } catch { return {}; } },
+  set(v) { try { localStorage.setItem(BEST_KEY, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+
+// Input > keys, mouse drag camera / click twirl, touch stick + HOP + twirl buttons
+const keys = trackKeys();
+const local = { mx: 0, mz: 0, jumpSeq: 0, spinSeq: 0 };
+const hop = () => { local.jumpSeq++; };
+const twirl = () => { local.spinSeq++; };
+let camYaw = 0, camPitch = 0.38, manualCam = 0;
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'KeyK') hop();
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ' || e.code === 'KeyF') twirl();
+  if (e.code === 'KeyR' && mode === 'solo') backToPost();
+  if (e.code === 'Escape' && mode === 'solo') openMenu();
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+const pad = createTouchPad({ buttons: [{ id: 'hop', label: 'HOP', color: 'rgba(67, 192, 106, 0.7)' }, { id: 'twirl', label: '🌀', color: 'rgba(47, 214, 200, 0.6)' }] });
+pad.onPress('hop', hop);
+pad.onPress('twirl', twirl);
+// drag anywhere on the 3D view turns the camera; a quick mouse click twirls
+const drag = new Map();
+renderer.domElement.addEventListener('pointerdown', (e) => { drag.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 }); renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const d = drag.get(e.pointerId);
+  if (!d) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  d.moved += Math.abs(dx) + Math.abs(dy); d.x = e.clientX; d.y = e.clientY;
+  camYaw -= dx * 0.008; camPitch = clamp(camPitch + dy * 0.005, 0.12, 1.0);
+  manualCam = 2.5;
+});
+const endDrag = (e) => {
+  const d = drag.get(e.pointerId);
+  drag.delete(e.pointerId);
+  if (d && d.moved < 6 && e.pointerType === 'mouse' && e.type === 'pointerup' && (mode === 'solo' || mode === 'match')) twirl();
+};
+renderer.domElement.addEventListener('pointerup', endDrag);
+renderer.domElement.addEventListener('pointercancel', endDrag);
+function readInput(dt) {
+  const turn = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  if (turn) { camYaw -= turn * dt * 2.2; manualCam = 2.5; }
+  const f = clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + pad.y, -1, 1);
+  const r = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + pad.x, -1, 1);
+  // camera looks along -(sin yaw, cos yaw); screen right is (cos yaw, -sin yaw)
+  local.mx = -Math.sin(camYaw) * f + Math.cos(camYaw) * r;
+  local.mz = -Math.cos(camYaw) * f - Math.sin(camYaw) * r;
+  return f;
+}
+
+// HUD > banner, toast, counters, live race standings
+const bigEl = $('big');
+let bigText = '', flashT = 0, toastT = 0;
+function big(html) { if (html !== bigText) { bigText = html; bigEl.innerHTML = html; } }
+function flash(html, len = 1.2) { big(html); flashT = len; }
+function toast(text) { $('toast').textContent = text; $('toast').style.opacity = 1; toastT = 1.6; }
+const view = () => (mode === 'solo' ? world.players.get(0) : mode === 'match' ? pred.state ?? world.players.get(lobby?.room?.me) : null);
+const viewWorld = () => (mode === 'solo' ? world.players.get(0) ?? mine : mine);
+let hudT = 0;
+function hud(dt) {
+  flashT -= dt; toastT -= dt;
+  if (toastT <= 0) $('toast').style.opacity = 0;
+  const playing = mode === 'solo' || mode === 'match';
+  $('hud').style.display = playing ? 'flex' : 'none';
+  $('hint').style.display = playing && !TOUCH ? 'block' : 'none';
+  if (!playing) { if (flashT <= 0) big(''); return; }
+  if (world.phase === 'count') big(`<small>${esc(sim.level().name)}</small>${Math.max(1, Math.ceil(world.t))}`);
+  else if (flashT <= 0) big('');
+  hudT -= dt;
+  if (hudT > 0) return;
+  hudT = 0.1;
+  const me = view(), lv = sim.level();
+  $('gems').textContent = me?.gems ?? 0;
+  $('gemsOf').textContent = ` / ${totalGems(lv)}`;
+  $('clock').textContent = fmt(me?.ft != null && me.done ? me.ft : world.raceTime);
+  $('posts').textContent = `${(me?.cp ?? -1) + 1}/${lv.checkpoints.length}`;
+  if (mode !== 'match') return;
+  const rows = [...world.players.values()].map((p) => (p.id === lobby.room?.me && pred.state ? { ...p, x: pred.state.x, z: pred.state.z, cp: Math.max(p.cp, pred.state.cp) } : p));
+  const order = world.phase === 'final' ? rows.slice().sort((a, b) => a.place - b.place).map((p) => p.id) : finishOrder(lv, rows);
+  $('standings').innerHTML = order.slice(0, 8).map((id, i) => {
+    const p = world.players.get(id);
+    return `<div class="${id === lobby.room?.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${p.color}"></i>${esc(p.nick)}<small>${p.done ? fmt(p.ft) : `🌸${p.cp + 1}`}</small></div>`;
+  }).join('');
+}
+
+// Solo > results card with time, glimmers and the course best
+function showResult(html) { $('result').hidden = false; Object.entries(html).forEach(([id, v]) => ($(id).innerHTML = v)); }
+function soloResult() {
+  if (mode !== 'solo' || world.phase !== 'final') return;
+  const me = world.players.get(0), lv = sim.level(), best = store.get(), prev = best[lv.id];
+  const newBest = !prev || me.ft < prev.t;
+  if (newBest || me.gems > (prev?.g ?? 0)) { best[lv.id] = { t: newBest ? me.ft : prev.t, g: Math.max(me.gems, prev?.g ?? 0) }; store.set(best); }
+  const next = lv.id + 1 < LEVELS.length;
+  showResult({
+    resTitle: `🌈 ${esc(lv.name)} cleared!`,
+    resSub: newBest ? 'New best time on this course.' : `Best ${fmt(prev.t)} · par ${fmt(lv.par)}`,
+    resStats: `<div><b>${fmt(me.ft)}</b><span>time</span></div><div><b>${me.gems}/${totalGems(lv)}</b><span>glimmers</span></div><div><b>${me.respawns}</b><span>tumbles</span></div>`,
+    resPlaces: '',
+    resBtns: `<button class="btn" data-a="menu">Courses</button><button class="btn" data-a="retry">Retry</button>${next ? '<button class="btn main" data-a="next">Next course ›</button>' : ''}`,
+  });
+}
+function raceResult() {
+  const lv = sim.level(), ps = [...world.players.values()].sort((a, b) => a.place - b.place), me = world.players.get(lobby.room?.me);
+  showResult({
+    resTitle: me ? `${me.place === 1 ? '🏆' : '🏁'} ${ordinal(me.place)} place` : '🏁 Race over',
+    resSub: `${esc(lv.name)} · ${lobby.room?.isHost ? 'back to the lobby shortly' : 'the host takes everyone back to the lobby shortly'}`,
+    resStats: '',
+    resPlaces: ps.map((p) => `<div><b>${ordinal(p.place)}</b><i style="background:${p.color}"></i>${esc(p.nick)}<small>${p.done ? fmt(p.ft) : 'still hopping'} · ✦${p.gems}</small></div>`).join(''),
+    resBtns: '',
+  });
+}
+$('resBtns').addEventListener('click', (e) => {
+  const a = e.target.closest('button')?.dataset.a;
+  if (a === 'menu') openMenu();
+  else if (a === 'retry') playSolo(world.level);
+  else if (a === 'next') playSolo(world.level + 1);
+});
+
+// Menu > course cards with best times, race button
+function renderLevels() {
+  const best = store.get(), grads = ['linear-gradient(135deg,#5fcf6b,#2fb3a8)', 'linear-gradient(135deg,#8b6cf0,#ff7aa8)', 'linear-gradient(135deg,#ff8a5c,#ffc23d)'];
+  $('levels').innerHTML = LEVELS.map((lv, i) => `<button class="lvl" data-l="${i}" style="background:${grads[i]}"><span class="n">${i + 1}</span><div><b>${esc(lv.name)}</b><span>${esc(lv.blurb)}</span></div><em>${best[i] ? `⏱ ${fmt(best[i].t)} · ✦${best[i].g}` : `✦ ${totalGems(lv)}`}</em></button>`).join('');
+}
+$('levels').addEventListener('click', (e) => { const b = e.target.closest('.lvl'); if (b) playSolo(+b.dataset.l); });
+function openMenu() {
+  mode = 'menu';
+  $('result').hidden = true;
+  $('menu').hidden = false;
+  $('top').style.display = 'none';
+  $('standings').style.display = 'none';
+  renderLevels();
+  sim.startAttract(world.level);
+  buildCourse(sim.level());
+  clearPips();
+}
+function playSolo(level) {
+  mode = 'solo';
+  $('menu').hidden = true; $('result').hidden = true;
+  $('top').style.display = 'flex';
+  for (const id of ['roomTag', 'code', 'lobbyBtn']) $(id).style.display = 'none';
+  $('menuBtn').style.display = '';
+  sim.startSolo(level, 'Pip', '#7fe07a');
+  buildCourse(sim.level());
+  resetCamera();
+  resultShown = false; chime = 0;
+}
+function backToPost() {
+  const p = world.players.get(0);
+  if (p && world.phase === 'play' && !p.done) { p.y = sim.level().killY - 1; }
+}
+$('menuBtn').onclick = () => openMenu();
+
+// Multiplayer > lobby (created on demand so solo never needs the server), course picked by the host
+function openRace() {
+  if (lobby) { document.querySelector('.lb-wrap').hidden = false; $('menu').hidden = true; return; }
+  $('menu').hidden = true;
+  lobby = createLobby({
+    game: 'sprout-skyhop', title: 'Sprout Skyhop Race', emoji: '🌱', accent: '#43c06a',
+    blurb: 'Everyone races the same course on their own copy of it: crates and glimmers are yours alone, other sprouts show up as ghosts. First through the sky arch wins.',
+    maxBots: 0, defaultBots: 0, minPlayers: 1,
+    settings: [{ key: 'level', label: 'Course', options: LEVELS.map((l, i) => [i, `${i + 1} · ${l.name}`]), value: 0 }],
+    note: 'Up to 14 racers. The relay runs the race; the order is decided there. <a href="#" id="soloBack" style="color:#7fe07a">← back to solo courses</a>',
+    onJoin(room) {
+      $('code').textContent = room.code;
+      room.on('data', onData);
+      room.on('host', syncTop);
+    },
+    onStart({ settings }) {
+      mode = 'match';
+      raceLevel = Number(settings?.level) || 0;
+      sim.clearPlayers();
+      Object.assign(world, { mode: 'match', phase: 'count', t: 3, level: raceLevel, raceTime: 0 });
+      buildCourse(sim.level());
+      mine = { crates: new Set(), got: new Set(), foes: new Set(), gems: 0 };
+      pred.reset(); names.reset(); clearPips();
+      resetCamera();
+      resultShown = false; chime = 0;
+      $('result').hidden = true;
+      $('top').style.display = 'flex';
+      for (const id of ['roomTag', 'code']) $(id).style.display = '';
+      $('menuBtn').style.display = 'none';
+      $('standings').style.display = 'block';
+      syncTop();
+      serverMatch.start({ bots: 0, settings });
+    },
+    onLobby() {
+      serverMatch.stop();
+      mode = 'lobby';
+      $('result').hidden = true; $('top').style.display = 'none'; $('standings').style.display = 'none';
+      big('');
+      clearPips();
+      sim.startAttract(raceLevel);
+      buildCourse(sim.level());
+    },
+  });
+  serverMatch = createServerMatchClient(lobby);
+  mode = 'lobby';
+}
+document.addEventListener('click', (e) => {
+  if (e.target?.id !== 'soloBack') return;
+  e.preventDefault();
+  if (lobby?.room) return toast('Leave the room first');
+  document.querySelector('.lb-wrap').hidden = true;
+  openMenu();
+});
+$('raceBtn').onclick = () => openRace();
+function syncTop() { $('lobbyBtn').style.display = lobby?.room?.isHost ? '' : 'none'; }
+$('lobbyBtn').onclick = () => lobby?.backToLobby();
+
+// Multiplayer > Net: in a race everything comes from the relay (runner rows, clocks, places, events)
+function onData(d, from) {
+  if (!d || d._lobby || !serverMatch?.fromServer(from) || mode !== 'match') return;
+  if (d.g === 'done') serverMatch.finish();
+  else if (d.g === 's') applySnap(d);
+}
+// own runner: x / z blend toward the server, height stays local unless far off; respawn counts must agree before any blending
+const RESPAWN_SPLIT_MS = 900;
+let respawnSplitSince = null;
+const pred = createPrediction({
+  step(p, dt) { stepRunner(sim.level(), p, dt, world.time, (type, ...args) => ownEvent(type, p, args)); },
+  live: (p) => world.phase === 'play' && !p.done,
+  seed: (p, me) => {
+    Object.assign(p, { lastJump: local.jumpSeq, jumpSeq: local.jumpSeq, lastSpin: local.spinSeq, spinSeq: local.spinSeq, crates: mine.crates, got: mine.got, foes: mine.foes, ground: null, gems: Math.max(me.gems, mine.gems) });
+  },
+  merge(p, host) {
+    if (Math.abs(host.y - p.y) > 2.5) Object.assign(p, { y: host.y, vy: host.vy, ground: null });
+    p.cp = Math.max(p.cp, host.cp);
+  },
+  pos: ['x', 'z'], vel: ['vx', 'vz'], angle: 'face',
+});
+function reconcile(row) {
+  const p = pred.state;
+  if (!p) return;
+  if (p.respawns === row.respawns) { respawnSplitSince = null; pred.correct(row); return; }
+  // one side tumbled and the other has not (yet): wait a beat, then take the server's word
+  const now = performance.now();
+  respawnSplitSince ??= now;
+  if (now - respawnSplitSince > RESPAWN_SPLIT_MS) {
+    Object.assign(p, { x: row.x, y: row.y, z: row.z, vx: row.vx, vy: row.vy, vz: row.vz, respawns: row.respawns, cp: row.cp, ground: null });
+    respawnSplitSince = null;
+  }
+}
+function applySnap(s) {
+  serverMatch.onSnapshot(s);
+  names.read(s);
+  if (s.lv !== world.level) { world.level = s.lv; buildCourse(sim.level()); }
+  const was = world.phase;
+  Object.assign(world, { phase: s.ph, t: s.t, raceTime: s.rt });
+  if (Math.abs(world.time - s.tm) > 0.15) world.time = s.tm;
+  const meId = lobby.room.me, seen = new Set();
+  for (const [id, x, y, z, vx, vy, vz, face, fl, gems, cp, place, ft, rs] of s.P) {
+    seen.add(id);
+    if (!world.players.has(id) && !names.name(id)) continue;
+    const p = world.players.get(id) ?? sim.addPlayer(id, ...names.name(id));
+    Object.assign(p, { x, y, z, vx, vy, vz, face, done: !!(fl & 1), airborne: !(fl & 2), spinning: !!(fl & 4), blink: !!(fl & 8), gems, cp, place, ft: ft < 0 ? null : ft, respawns: rs });
+    if (id === meId) reconcile(p);
+  }
+  for (const id of [...world.players.keys()]) if (!seen.has(id)) world.players.delete(id);
+  playEvents(s.ev ?? []);
+  if (world.phase === 'final' && was !== 'final') raceResult();
+  snapAt = pacing.arrived();
+}
+
+// FX + sound for a runner event; own events in a race come from the prediction, everyone else's from the server
+function ownEvent(type, p, args) {
+  const lv = sim.level();
+  if (type === 'j') { sfx.hop(args[0]); burst(p.x, p.y + 0.1, p.z, args[0] === 2 ? 10 : 5, 0xffffff, 2); squashPip(p.id, -0.4); }
+  else if (type === 's') { sfx.twirl(); spinPip(p.id); }
+  else if (type === 'k') { const c = lv.crates[args[0]]; sfx.crate(); burst(c.x, c.y + 0.5, c.z, 22, 0xd9954f, 5); burst(c.x, c.y + 1, c.z, 8 * c.n, 0x5ff2e2, 3); }
+  else if (type === 'f') { sfx.bug(); const f = foeAt(lv.foes[args[0]], world.time); burst(f.x, f.y + 0.5, f.z, 18, 0xffe36b, 4); knockBug(args[0], p); }
+  else if (type === 'b') { sfx.bloom(); const s = C?.springs[args[0]]; if (s) s.userData.squash = 1; }
+  else if (type === 'g') { sfx.glim(); const g = lv.gems[args[0]]; burst(g.x, g.y, g.z, 10, 0x5ff2e2, 2.5); }
+  else if (type === 'c') { sfx.post(); toast(`🌸 Bloom post ${args[0] + 1} awake`); const c = lv.checkpoints[args[0]]; burst(c.x + 1.6, c.y + 2.4, c.z, 30, 0xff8fb1, 4); }
+  else if (type === 'r') { (args[0] ? sfx.ouch : sfx.fall)(); flash(args[0] ? '<small>a thornbug got you</small>Ouch!' : '<small>back to the bloom post</small>Whoops!', 1); shake = 0.25; }
+  else if (type === 'l') { sfx.land(); squashPip(p.id, 0.6); }
+  else if (type === 'd') { sfx.arch(); burst(lv.gate.x, lv.gate.y + 2, lv.gate.z, 140, 0xffe36b, 7); flash(mode === 'match' ? '<small>through the arch!</small>🌈 Finish' : '🌈 Clear!', 2); }
+}
+function playEvents(evs) {
+  const me = mode === 'match' ? lobby?.room?.me : 0;
+  for (const e of evs) {
+    const [type, id, ...args] = e;
+    if (type === 'n') { if (mode !== 'menu') sfx.beep(false); continue; }
+    if (type === 'go') { if (mode !== 'menu') { sfx.beep(true); flash('GO!', 0.8); } continue; }
+    if (type === 'w') continue;
+    const p = world.players.get(id);
+    if (!p) continue;
+    if (mode === 'solo' || id === me) { if (mode === 'solo') ownEvent(type, p, args); else if (type === 'd' && !pred.state?.done) ownEvent(type, p, args); continue; }
+    // ghosts: only the visible bits, softly
+    if (type === 's') spinPip(id);
+    else if (type === 'j') squashPip(id, -0.3);
+    else if (type === 'd') { toast(`🏁 ${p.nick} reached the arch (${ordinal(p.place)})`); burst(p.x, p.y + 1, p.z, 40, p.color, 5); }
+  }
+}
+
+// Pips > meshes per runner, squash + twirl animation
+const pips = new Map();
+let shake = 0;
+function clearPips() { for (const g of pips.values()) { scene.remove(g, g.userData.shadow); } pips.clear(); }
+function squashPip(id, k) { const g = pips.get(id); if (g) g.userData.squash = k; }
+function spinPip(id) { const g = pips.get(id); if (g) g.userData.spin = SPIN_T; }
+const bugFly = new Map();
+function knockBug(i, p) { const f = foeAt(sim.level().foes[i], world.time); bugFly.set(i, { t: 0, x: f.x, y: f.y, z: f.z, vx: (f.x - p.x) * 3, vz: (f.z - p.z) * 3 }); }
+
+// Run engine > fixed sim tick from a worker: solo steps the local sim; a race predicts my runner and streams input to the server
+let acc = 0;
+function simTick(dt) {
+  const fwd = readInput(dt);
+  autoCam(dt, fwd);
+  if (mode === 'match') {
+    const room = lobby?.room;
+    if (!room) return;
+    world.time += dt;
+    if (world.phase === 'play') world.raceTime += dt;
+    pred.tick(world.players.get(room.me), { mx: local.mx, mz: local.mz, jumpSeq: local.jumpSeq, spinSeq: local.spinSeq }, dt, STEP);
+    if (pred.state) mine.gems = pred.state.gems;
+    serverMatch.tickInput(() => ({ x: +local.mx.toFixed(2), z: +local.mz.toFixed(2), j: local.jumpSeq, s: local.spinSeq }));
+    return;
+  }
+  const me = world.players.get(0);
+  if (me) applyLocal(me);
+  for (acc += dt; acc >= STEP; acc -= STEP) sim.step();
+  playEvents(sim.events); sim.events = [];
+  if (mode === 'solo' && world.phase === 'final' && !resultShown) { resultShown = true; setTimeout(soloResult, 900); }
+}
+function applyLocal(p) { p.mx = local.mx; p.mz = local.mz; p.jumpSeq = local.jumpSeq; p.spinSeq = local.spinSeq; }
+
+// Camera > orbit behind the hero; when nobody is steering it, it eases toward the next bloom post / the arch
+const camPos = new THREE.Vector3(0, 8, 14), camLook = new THREE.Vector3(), _v = new THREE.Vector3();
+function nextTarget(me) {
+  const lv = sim.level(), path = [...lv.checkpoints, lv.gate];
+  for (let i = Math.max(0, (me?.cp ?? -1) + 1); i < path.length; i++) if (Math.hypot(path[i].x - me.x, path[i].z - me.z) > 6) return path[i];
+  return lv.gate;
+}
+function resetCamera() {
+  const lv = sim.level(), t = lv.checkpoints[0] ?? lv.gate;
+  camYaw = Math.atan2(-(t.x - lv.start.x), -(t.z - lv.start.z));
+  camPos.set(lv.start.x + Math.sin(camYaw) * 9, lv.start.y + 5, lv.start.z + Math.cos(camYaw) * 9);
+  manualCam = 0;
+}
+function autoCam(dt, fwd) {
+  manualCam = Math.max(0, manualCam - dt);
+  const me = view();
+  if (!me || manualCam > 0 || world.phase === 'final') return;
+  const t = nextTarget(me), want = Math.atan2(-(t.x - me.x), -(t.z - me.z));
+  const dy = Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw));
+  camYaw += dy * Math.min(1, dt * (fwd > 0.3 ? 1.1 : 0.4));
+}
+
+// Render > course animation for my copy of the course, pips, camera
+const clock = new THREE.Clock();
+function placeCourse(time, dt) {
+  if (!C) return;
+  const lv = C.lv, w = viewWorld(), me = view();
+  lv.movers.forEach((m, i) => { const p = moverAt(m, world.time); C.movers[i].position.set(p.x, p.y, p.z); });
+  C.crates.forEach((m, i) => (m.visible = !w?.crates?.has(i)));
+  C.gems.forEach((m, i) => { m.visible = !w?.got?.has(i); m.rotation.y = time * 2 + i; m.position.y = lv.gems[i].y + Math.sin(time * 3 + i) * 0.12; });
+  lv.foes.forEach((f, i) => {
+    const g = C.foes[i], u = g.userData, fly = bugFly.get(i);
+    if (w?.foes?.has(i)) {
+      if (fly && fly.t < 1.2) {
+        fly.t += dt;
+        g.position.set(fly.x + fly.vx * fly.t, fly.y + 7 * fly.t - 9 * fly.t * fly.t, fly.z + fly.vz * fly.t);
+        g.rotation.x += dt * 12; g.visible = true;
+      } else g.visible = false;
+      return;
+    }
+    bugFly.delete(i);
+    const p = foeAt(f, world.time);
+    g.visible = true; g.rotation.x = 0;
+    g.position.set(p.x, p.y, p.z);
+    g.rotation.y = foeFacing(f, world.time);
+    u.body.position.y = Math.abs(Math.sin(time * 10 + i)) * 0.06;
+    u.legs.forEach((l, k) => (l.rotation.x = Math.sin(time * 14 + k * 2) * 0.5));
+  });
+  C.posts.forEach((g, i) => {
+    const u = g.userData, want = (me?.cp ?? -1) >= i ? 1 : 0;
+    u.open += (want - u.open) * Math.min(1, dt * 4);
+    u.bud.scale.setScalar(1 - u.open * 0.9);
+    u.core.visible = u.open > 0.3;
+    u.petals.forEach((p, k) => { p.scale.setScalar(0.01 + u.open); p.rotation.x = -0.4 * u.open; p.rotation.y = (k / 6) * Math.PI * 2 + time * 0.3 * u.open; });
+  });
+  C.springs.forEach((g) => { const u = g.userData; u.squash = Math.max(0, u.squash - dt * 4); u.pad.scale.y = 1 - u.squash * 0.6 + Math.sin(u.squash * 12) * 0.2 * u.squash; });
+  C.gate.children.forEach((r, i) => { if (i < 6) r.rotation.z = Math.sin(time * 1.5 + i * 0.4) * 0.03; });
+}
+function placePips(dt, time) {
+  const meId = mode === 'match' ? lobby?.room?.me : 0;
+  const age = mode === 'match' ? Math.min((performance.now() - snapAt) / 1000, pacing.cap(0.12)) : 0;
+  for (const [id, g] of pips) if (!world.players.has(id)) { scene.remove(g, g.userData.shadow); pips.delete(id); }
+  for (const p of world.players.values()) {
+    const own = p.id === meId;
+    let g = pips.get(p.id);
+    if (!g) { g = makePip(own ? '#7fe07a' : p.color, p.nick, !own); pips.set(p.id, g); g.position.set(p.x, p.y, p.z); }
+    // own runner draws straight from the sim / prediction; ghosts extrapolate the last server row a touch
+    const v = (own && mode === 'match' && pred.state) || p, direct = mode === 'solo' || v !== p;
+    const ex = direct ? 0 : age, gy = v.airborne ? -G * 0.5 * ex * ex : 0;
+    const tx = v.x + v.vx * ex, ty = v.y + v.vy * ex + gy, tz = v.z + v.vz * ex, a = direct ? 1 : 1 - Math.exp(-dt * pacing.rate(18));
+    if (Math.hypot(tx - g.position.x, ty - g.position.y, tz - g.position.z) > 4) g.position.set(tx, ty, tz);
+    g.position.x += (tx - g.position.x) * a; g.position.y += (ty - g.position.y) * a; g.position.z += (tz - g.position.z) * a;
+    let dh = v.face - g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    g.rotation.y += dh * Math.min(1, dt * 14);
+    const u = g.userData;
+    if (!own && p.spinning && u.spin <= 0) u.spin = 0.1;
+    u.spin = Math.max(0, u.spin - dt);
+    u.body.rotation.y = u.spin > 0 ? (1 - u.spin / SPIN_T) * Math.PI * 4 : 0;
+    u.swirl.visible = u.spin > 0;
+    u.prop.rotation.y += dt * (u.spin > 0 ? 40 : v.vy < -2 && (v.airborne ?? !v.ground) ? 18 : 3);
+    u.squash += (0 - u.squash) * Math.min(1, dt * 10);
+    const sq = u.squash;
+    u.body.scale.set(1 + sq * 0.3, 1 - sq * 0.35, 1 + sq * 0.3);
+    const blink = own ? v.safe > 0 : p.blink;
+    g.visible = !blink || Math.floor(time * 12) % 2 === 0;
+    // drop shadow on whatever is underneath
+    u.shadow.position.set(g.position.x, groundUnder(g.position) + 0.03, g.position.z);
+    u.shadow.visible = g.visible;
+  }
+}
+function groundUnder(pos) {
+  const lv = sim.level();
+  let best = -999;
+  const test = (b) => { if (Math.abs(pos.x - b.x) <= b.w / 2 && Math.abs(pos.z - b.z) <= b.d / 2 && b.y <= pos.y + 0.1 && b.y > best) best = b.y; };
+  lv.boxes.forEach(test);
+  lv.movers.forEach((m) => test({ ...m, ...moverAt(m, world.time) }));
+  return best;
+}
+
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+  if (C) placeCourse(time, dt);
+  placePips(dt, time);
+  chimeT -= dt; if (chimeT <= 0) chime = 0;
+  for (let i = 0; i < SP; i++) {
+    if (sLife[i] <= 0) continue;
+    sLife[i] -= dt; sVel[i * 3 + 1] -= 9 * dt;
+    for (let k = 0; k < 3; k++) sPos[i * 3 + k] += sVel[i * 3 + k] * dt;
+    if (sLife[i] <= 0) sPos[i * 3 + 1] = -999;
+  }
+  spGeo.attributes.position.needsUpdate = true; spGeo.attributes.color.needsUpdate = true;
+  hud(dt);
+  const meId = mode === 'match' ? lobby?.room?.me : 0, g = pips.get(meId);
+  if (g && (mode === 'solo' || mode === 'match')) {
+    const dist = TOUCH && innerHeight > innerWidth ? 11 : 9;
+    const want = _v.set(g.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist, g.position.y + 1 + Math.sin(camPitch) * dist, g.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist);
+    camPos.lerp(want, 1 - Math.exp(-dt * 7));
+    camLook.lerp(_v.set(g.position.x, g.position.y + 1.1, g.position.z), 1 - Math.exp(-dt * 10));
+  } else {
+    // menu / lobby: slow drift along the course
+    const lv = sim.level(), k = (Math.sin(time * 0.05) + 1) / 2;
+    const fx = lv.start.x + (lv.gate.x - lv.start.x) * k, fy = lv.start.y + (lv.gate.y - lv.start.y) * k, fz = lv.start.z + (lv.gate.z - lv.start.z) * k;
+    camPos.lerp(_v.set(fx + 16 + Math.sin(time * 0.1) * 4, fy + 10, fz + 14), 1 - Math.exp(-dt * 1.5));
+    camLook.lerp(_v.set(fx, fy + 1, fz - 6), 1 - Math.exp(-dt * 1.5));
+  }
+  shake = Math.max(0, shake - dt);
+  camera.position.copy(camPos).add(_v.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
+  camera.lookAt(camLook);
+  sun.position.set(camLook.x + 12, camLook.y + 30, camLook.z + 10); sun.target.position.copy(camLook);
+  sky.position.copy(camera.position);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+// Debug > ?debug exposes window.__GAME_DEBUG__ for Playwright checks
+exposeGameDebug({ lobby: { get room() { return lobby?.room; }, get running() { return lobby?.running; } }, read: () => ({ phase: world.phase, players: world.players, extra: { mode, level: world.level } }), confirmMs: () => serverMatch?.stats.confirmMs ?? [] });
+
+// Boot: invite links open the race lobby; the gallery preview just drifts over course 1; everyone else gets the course menu
+sim.startAttract(0);
+buildCourse(sim.level());
+if (IS_PREVIEW) mode = 'menu';
+else if (new URLSearchParams(location.search).get('room')) openRace();
+else openMenu();
+startTicker(60, simTick);
+loop();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
